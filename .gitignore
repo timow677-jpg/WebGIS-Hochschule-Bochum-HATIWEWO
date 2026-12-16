@@ -1,0 +1,12 @@
+# VS Code Workspace & lokale Editor-Einstellungen
+.vscode/
+*.code-workspace
+
+# Betriebssystem-Dateien (Windows & macOS)
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Temporäre Dateien & Logs
+*.log
+*.tmp
