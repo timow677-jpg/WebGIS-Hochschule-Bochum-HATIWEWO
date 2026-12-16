@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full w-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebGIS Hochschule Bochum - Fachbereich Geodäsie</title>
+
+    <!-- Tailwind CSS CDN & Farbkonfiguration -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        hbo: {
+                            blue: '#005A9C',
+                            darkblue: '#003A66',
+                            green: '#86BC25',
+                            lightbg: '#F8FAFC',
+                            accent: '#00A8B5'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Leaflet Heatmap Plugin -->
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Eigenes Stylesheet -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="h-full w-full overflow-hidden bg-slate-100 flex flex-col">
+
+    <!-- Header Navigation Bar -->
+    <header class="bg-hbo-darkblue text-white h-14 px-4 flex items-center justify-between shadow-md z-30 shrink-0">
+        <div class="flex items-center space-x-3">
+            <button id="toggle-sidebar-btn" class="md:hidden text-white hover:text-hbo-green focus:outline-none p-1">
+                <i class="fa-solid fa-bars text-xl"></i>
+            </button>
+            <div class="flex items-center space-x-2">
+                <span class="bg-hbo-green text-hbo-darkblue font-bold px-2 py-0.5 rounded text-xs tracking-wider uppercase">WebGIS</span>
+                <h1 class="font-bold text-base md:text-lg truncate">Hochschule Bochum <span class="font-normal text-slate-300 hidden sm:inline">| Fachbereich Geodäsie</span></h1>
+            </div>
+        </div>
+
+        <!-- Schnellwechsel Campus Buttons -->
+        <div class="hidden md:flex items-center space-x-1 text-xs">
+            <span class="text-slate-400 mr-1"><i class="fa-solid fa-location-dot"></i> Campus:</span>
+            <button onclick="flyToCampus('bochum')" class="bg-slate-700/60 hover:bg-hbo-blue px-2.5 py-1 rounded transition text-slate-200 hover:text-white">Zentralcampus</button>
+            <button onclick="flyToCampus('gesundheit')" class="bg-slate-700/60 hover:bg-hbo-blue px-2.5 py-1 rounded transition text-slate-200 hover:text-white">Gesundheitscampus</button>
+            <button onclick="flyToCampus('velbert')" class="bg-slate-700/60 hover:bg-hbo-blue px-2.5 py-1 rounded transition text-slate-200 hover:text-white">Velbert/Heiligenhaus</button>
+        </div>
+
+        <!-- Info / Doc Modal Trigger -->
+        <div class="flex items-center space-x-2">
+            <button onclick="toggleDocModal()" class="flex items-center space-x-1 bg-hbo-blue hover:bg-blue-600 px-3 py-1.5 rounded-lg text-xs font-medium transition shadow-sm">
+                <i class="fa-solid fa-circle-info"></i>
+                <span class="hidden sm:inline">Doku & Konzept</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container (Sidebar + Map) -->
+    <div class="relative flex-1 flex w-full overflow-hidden">
+
+        <!-- Sidebar / Control Panel -->
+        <aside id="sidebar" class="absolute md:relative z-20 w-80 sm:w-96 h-full bg-white border-r border-slate-200 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0 shadow-xl md:shadow-none">
+            
+            <!-- Sidebar Navigation Tabs -->
+            <div class="flex bg-slate-100 border-b border-slate-200 p-1 space-x-1 shrink-0 text-xs font-semibold text-slate-600">
+                <button id="tab-btn-info" onclick="switchTab('info')" class="flex-1 py-2 rounded-md bg-white text-hbo-blue shadow-sm flex items-center justify-center space-x-1 transition">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span>Studiengänge</span>
+                </button>
+                <button id="tab-btn-tools" onclick="switchTab('tools')" class="flex-1 py-2 rounded-md hover:bg-white/60 flex items-center justify-center space-x-1 transition">
+                    <i class="fa-solid fa-toolbox"></i>
+                    <span>GIS-Tools</span>
+                </button>
+                <button id="tab-btn-layers" onclick="switchTab('layers')" class="flex-1 py-2 rounded-md hover:bg-white/60 flex items-center justify-center space-x-1 transition">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span>Filter & Daten</span>
+                </button>
+            </div>
+
+            <!-- Tab Content Area -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+                <!-- TAB 1: FACHBEREICH & STUDIENGÄNGE -->
+                <div id="tab-content-info" class="space-y-4">
+                    <div class="bg-gradient-to-br from-hbo-darkblue to-hbo-blue text-white rounded-xl p-4 shadow-sm">
+                        <span class="text-xs font-bold text-hbo-green uppercase tracking-wider">Fachbereich Geodäsie</span>
+                        <h2 class="text-lg font-bold mt-0.5">Vermessung & Geoinformatik</h2>
+                        <p class="text-xs text-slate-200 mt-1 leading-relaxed">
+                            Der Fachbereich Geodäsie an der Hochschule Bochum kombiniert modernste Geotechnologien, Raumdatenanalyse, Sensorik und Nachhaltigkeit für die Welt von morgen.
+                        </p>
+                    </div>
+
+                    <!-- Campus Switcher (Mobile view fallback) -->
+                    <div class="md:hidden block bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        <label class="text-xs font-bold text-slate-700 block mb-2"><i class="fa-solid fa-map-pin text-hbo-blue"></i> Campus Standort wählen:</label>
+                        <div class="grid grid-cols-1 gap-1.5 text-xs">
+                            <button onclick="flyToCampus('bochum')" class="w-full text-left px-2.5 py-1.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex justify-between items-center">
+                                <span>Zentralcampus Bochum</span>
+                                <i class="fa-solid fa-chevron-right text-slate-400 text-xxs"></i>
+                            </button>
+                            <button onclick="flyToCampus('gesundheit')" class="w-full text-left px-2.5 py-1.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex justify-between items-center">
+                                <span>Gesundheitscampus Bochum</span>
+                                <i class="fa-solid fa-chevron-right text-slate-400 text-xxs"></i>
+                            </button>
+                            <button onclick="flyToCampus('velbert')" class="w-full text-left px-2.5 py-1.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 flex justify-between items-center">
+                                <span>Campus Velbert/Heiligenhaus</span>
+                                <i class="fa-solid fa-chevron-right text-slate-400 text-xxs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mt-2">Studiengänge entdecken</h3>
+
+                    <!-- Geoinformatik -->
+                    <div class="border border-slate-200 rounded-xl overflow-hidden hover:border-hbo-blue transition bg-white shadow-xs">
+                        <div class="p-3 bg-slate-50 flex items-center justify-between cursor-pointer" onclick="toggleAccordion('degree-geo')">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-blue-100 text-hbo-blue flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-code font-bold"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">Geoinformatik (B.Sc.)</h4>
+                                    <p class="text-xs text-slate-500">Spatial Data, WebGIS, Software Dev</p>
+                                </div>
+                            </div>
+                            <i id="degree-geo-arrow" class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200"></i>
+                        </div>
+                        <div id="degree-geo" class="hidden p-3 border-t border-slate-100 text-xs text-slate-600 space-y-2 bg-slate-50/50">
+                            <p>Verbindung von Informatik und Raumdaten. Entwickle Smart City Anwendungen, KI-basierte Karten und räumliche Datenbanken.</p>
+                            <div class="bg-blue-50 p-2 rounded text-blue-900">
+                                <strong>Schwerpunkte:</strong> WebGIS, Python/SQL, Cloud Mapping, Drohnenauswertung.
+                            </div>
+                            <button onclick="highlightBuilding('AW')" class="w-full py-1.5 bg-hbo-blue hover:bg-hbo-darkblue text-white rounded text-xs font-semibold flex items-center justify-center space-x-1">
+                                <i class="fa-solid fa-location-arrow"></i>
+                                <span>Zentral-Labor (Gebäude AW) zeigen</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Umweltinformatik -->
+                    <div class="border border-slate-200 rounded-xl overflow-hidden hover:border-hbo-green transition bg-white shadow-xs">
+                        <div class="p-3 bg-slate-50 flex items-center justify-between cursor-pointer" onclick="toggleAccordion('degree-umwelt')">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-leaf"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">Umweltinformatik (B.Sc.)</h4>
+                                    <p class="text-xs text-slate-500">Klimadaten, Fernerkundung, GIS</p>
+                                </div>
+                            </div>
+                            <i id="degree-umwelt-arrow" class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200"></i>
+                        </div>
+                        <div id="degree-umwelt" class="hidden p-3 border-t border-slate-100 text-xs text-slate-600 space-y-2 bg-slate-50/50">
+                            <p>Analyse von Umweltveränderungen, Klimamodellen und Ökosystemen mittels modernster Geodaten-Tools und Satellitenbildern.</p>
+                            <div class="bg-emerald-50 p-2 rounded text-emerald-900">
+                                <strong>Schwerpunkte:</strong> Klimafolgenmonitoring, Open Data, Sensornetzwerke, GIS-Analysen.
+                            </div>
+                            <button onclick="highlightBuilding('GeoSensor')" class="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold flex items-center justify-center space-x-1">
+                                <i class="fa-solid fa-microchip"></i>
+                                <span>Umweltsensor-Station fokussieren</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Geodäsie / Vermessung -->
+                    <div class="border border-slate-200 rounded-xl overflow-hidden hover:border-amber-500 transition bg-white shadow-xs">
+                        <div class="p-3 bg-slate-50 flex items-center justify-between cursor-pointer" onclick="toggleAccordion('degree-geo-vermessung')">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-sm">
+                                    <i class="fa-solid fa-draw-polygon"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-800">Geodäsie & Vermessung (B.Sc.)</h4>
+                                    <p class="text-xs text-slate-500">3D-Laserscanning, GNSS, Kataster</p>
+                                </div>
+                            </div>
+                            <i id="degree-geo-vermessung-arrow" class="fa-solid fa-chevron-down text-slate-400 text-xs transition-transform duration-200"></i>
+                        </div>
+                        <div id="degree-geo-vermessung" class="hidden p-3 border-t border-slate-100 text-xs text-slate-600 space-y-2 bg-slate-50/50">
+                            <p>Präzisionsmessungen der Erde mit Satellitennavigation (GNSS), Tachymetern und 3D-Scannern für Bauwesen, Kataster und Geoinformation.</p>
+                            <div class="bg-amber-50 p-2 rounded text-amber-900">
+                                <strong>Schwerpunkte:</strong> Ingenieurvermessung, Liegenschaftskataster, Photogrammetrie.
+                            </div>
+                            <button onclick="highlightBuilding('Testfeld')" class="w-full py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-semibold flex items-center justify-center space-x-1">
+                                <i class="fa-solid fa-crosshairs"></i>
+                                <span>Geodätisches Testfeld anzeigen</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Story Quote Box -->
+                    <div class="bg-slate-100 rounded-xl p-3 border border-slate-200 text-xs italic text-slate-600 flex items-start space-x-2">
+                        <i class="fa-solid fa-quote-left text-hbo-blue text-base mt-0.5"></i>
+                        <span>"Räumliches Denken gepaart mit moderner IT macht Geodäten zu den gefragtesten Fachkräften der digitalen Energiewende und Infrastruktur."</span>
+                    </div>
+                </div>
+
+                <!-- TAB 2: INTERAKTIVE GIS WERKZEUGE -->
+                <div id="tab-content-tools" class="hidden space-y-5">
+                    
+                    <!-- Search Tool -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <label class="text-xs font-bold text-slate-700 flex items-center justify-between">
+                            <span><i class="fa-solid fa-magnifying-glass text-hbo-blue mr-1"></i> Nominatim Geosuche</span>
+                            <span class="text-xxs text-slate-400 font-normal">OpenStreetMap</span>
+                        </label>
+                        <div class="flex space-x-1">
+                            <input type="text" id="search-input" placeholder="Ort oder Adresse suchen..." class="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-hbo-blue">
+                            <button onclick="performGeocoding()" class="bg-hbo-blue text-white px-3 py-1.5 rounded-lg text-xs hover:bg-hbo-darkblue transition">
+                                <i class="fa-solid fa-search"></i>
+                            </button>
+                        </div>
+                        <div id="search-results" class="hidden text-xs max-h-32 overflow-y-auto bg-white border border-slate-200 rounded-lg p-1 space-y-1"></div>
+                    </div>
+
+                    <!-- Isochrones Tool -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-stopwatch text-emerald-600 mr-1"></i> Erreichbarkeit (Isochronen)
+                            </label>
+                            <span class="bg-emerald-100 text-emerald-800 text-xxs font-semibold px-1.5 py-0.5 rounded">ORS Simulation</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Zeigt Erreichbarkeitszonen rund um den Zentralcampus Bochum an.</p>
+                        
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between text-xs text-slate-600">
+                                <span>Fortbewegungsmittel:</span>
+                                <select id="isochrone-mode" class="bg-white border border-slate-300 rounded px-2 py-1 text-xs">
+                                    <option value="foot">Fußgänger (Walking)</option>
+                                    <option value="bike">Fahrrad (Cycling)</option>
+                                </select>
+                            </div>
+
+                            <button onclick="toggleIsochrones()" id="isochrone-btn" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1">
+                                <i class="fa-solid fa-circle-nodes"></i>
+                                <span>Isochronen berechnen / einblenden</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Routing Simulator Tool -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-route text-amber-600 mr-1"></i> Campus-Routing Simulator
+                            </label>
+                            <span class="bg-amber-100 text-amber-800 text-xxs font-semibold px-1.5 py-0.5 rounded">Linie & Nav</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Route simulieren vom Bochumer Hauptbahnhof zum Zentralcampus.</p>
+                        
+                        <button onclick="toggleRoutingRoute()" id="routing-btn" class="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1">
+                            <i class="fa-solid fa-diamond-turn-right"></i>
+                            <span>Route Bochum Hbf ↔ Campus</span>
+                        </button>
+
+                        <div id="routing-info" class="hidden text-xs bg-white p-2 rounded border border-slate-200 space-y-1 text-slate-600">
+                            <div class="flex justify-between font-bold text-slate-700">
+                                <span>Strecke: 4.8 km</span>
+                                <span>Dauer: ~12 min (ÖPNV/U35)</span>
+                            </div>
+                            <p class="text-xxs text-slate-500">Standardroute via Universitätsstraße & Campusallee.</p>
+                        </div>
+                    </div>
+
+                    <!-- Distance Measurement Tool -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-ruler-combined text-indigo-600 mr-1"></i> Distanz-Messwerkzeug
+                            </label>
+                            <span class="bg-indigo-100 text-indigo-800 text-xxs font-semibold px-1.5 py-0.5 rounded">Interaktiv</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Klicke auf die Karte, um Punkte zu setzen und Strecken auf dem Campus zu messen.</p>
+                        
+                        <div class="flex space-x-2">
+                            <button onclick="toggleMeasureMode()" id="measure-btn" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1">
+                                <i class="fa-solid fa-ruler"></i>
+                                <span>Messung starten</span>
+                            </button>
+                            <button onclick="clearMeasure()" class="py-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                        <div id="measure-result" class="hidden text-xs font-semibold text-indigo-900 bg-indigo-50 p-2 rounded border border-indigo-200 text-center">
+                            Gemessene Distanz: 0.00 m
+                        </div>
+                    </div>
+
+                    <!-- Heatmap Dynamic Density -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-fire text-red-500 mr-1"></i> Studentendichte Heatmap
+                            </label>
+                            <input type="checkbox" id="heatmap-toggle" onchange="toggleHeatmap(this.checked)" class="w-4 h-4 text-hbo-blue rounded focus:ring-hbo-blue">
+                        </div>
+                        <p class="text-xs text-slate-500">Visualisiert frequentierte Campusbereiche und Aufenthaltszonen.</p>
+                    </div>
+
+                </div>
+
+                <!-- TAB 3: FILTER & FACHDATEN -->
+                <div id="tab-content-layers" class="hidden space-y-4">
+                    
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                        <label class="text-xs font-bold text-slate-700 block">
+                            <i class="fa-solid fa-filter text-hbo-blue mr-1"></i> Gebäudenutzung Filter
+                        </label>
+                        <p class="text-xs text-slate-500">Filtere Campus-Objekte nach ihrer primären Nutzung:</p>
+
+                        <div class="space-y-1.5 text-xs">
+                            <button onclick="filterCampusObjects('all')" class="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700 flex justify-between items-center">
+                                <span>Alle Objekte anzeigen</span>
+                                <span class="bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-xxs font-bold" id="cnt-all">0</span>
+                            </button>
+                            <button onclick="filterCampusObjects('Labor')" class="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700 flex justify-between items-center">
+                                <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block mr-2"></span> Labore & IT-Räume</span>
+                                <span class="bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded text-xxs font-bold" id="cnt-lab">0</span>
+                            </button>
+                            <button onclick="filterCampusObjects('Infrastruktur')" class="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700 flex justify-between items-center">
+                                <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block mr-2"></span> Campus Infrastruktur</span>
+                                <span class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded text-xxs font-bold" id="cnt-infra">0</span>
+                            </button>
+                            <button onclick="filterCampusObjects('Geodäsie')" class="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700 flex justify-between items-center">
+                                <span class="flex items-center"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block mr-2"></span> Geodätische Praxiszonen</span>
+                                <span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-xxs font-bold" id="cnt-geo">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- GeoJSON Legend -->
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                        <label class="text-xs font-bold text-slate-700 block">Karten-Legende</label>
+                        <div class="space-y-1.5 text-xs text-slate-600">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded border-2 border-blue-600 bg-blue-500/30"></span>
+                                <span>Campus-Gebäude (AW, Mensa, etc.)</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded border-2 border-amber-600 bg-amber-500/30"></span>
+                                <span>Geodätische Versuchsflächen</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded-full bg-emerald-500 border border-white shadow-sm"></span>
+                                <span>Geo-Sensor / Wetterstationen</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded-full bg-hbo-blue border border-white shadow-sm"></span>
+                                <span>Campus Infopunkte</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded-full bg-purple-600 border border-white shadow-sm"></span>
+                                <span>OSM Vermessungspunkt (Overpass)</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="w-4 h-4 rounded-full bg-cyan-500 border border-white shadow-sm"></span>
+                                <span>Live Umwelt- & Luftdaten (Open-Meteo)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Open Source APIs Info & Live Loader -->
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-700">
+                                <i class="fa-solid fa-cloud-arrow-down text-hbo-blue mr-1"></i> Open-Source Geodaten-APIs
+                            </label>
+                            <span class="bg-blue-100 text-hbo-darkblue text-xxs font-semibold px-1.5 py-0.5 rounded">Live Layer</span>
+                        </div>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            Für Studieninteressierte: Diese offenen Schnittstellen werden im Studium praktisch genutzt und können oben rechts im <strong>Layer-Menü</strong> aktiviert werden:
+                        </p>
+                        <div class="space-y-2 text-xs">
+                            <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                <div class="flex items-center justify-between font-bold text-purple-800">
+                                    <span>1. OSM Overpass API</span>
+                                    <button onclick="toggleExternalLayer('overpass')" class="text-xxs bg-purple-100 hover:bg-purple-200 text-purple-800 px-2 py-0.5 rounded transition">Layer umschalten</button>
+                                </div>
+                                <p class="text-slate-600 text-xxs mt-1">Fragt live geodätische Festpunkte (<code>survey_point</code>) und ÖPNV-Haltestellen im Umfeld ab (Geodäsie & Geoinformatik).</p>
+                            </div>
+
+                            <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                <div class="flex items-center justify-between font-bold text-cyan-800">
+                                    <span>2. Open-Meteo & Air Quality API</span>
+                                    <button onclick="toggleExternalLayer('meteo')" class="text-xxs bg-cyan-100 hover:bg-cyan-200 text-cyan-800 px-2 py-0.5 rounded transition">Layer umschalten</button>
+                                </div>
+                                <p class="text-slate-600 text-xxs mt-1">Echtzeit-Temperatur, Wind und Feinstaubwerte (PM10/PM2.5) an allen Hochschulstandorten (Umweltinformatik).</p>
+                            </div>
+
+                            <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                <div class="flex items-center justify-between font-bold text-amber-800">
+                                    <span>3. GEOBASIS.NRW (Open Geodata)</span>
+                                    <button onclick="toggleExternalLayer('nrw')" class="text-xxs bg-amber-100 hover:bg-amber-200 text-amber-800 px-2 py-0.5 rounded transition">Layer umschalten</button>
+                                </div>
+                                <p class="text-slate-600 text-xxs mt-1">Amtliches Liegenschaftskataster (ALKIS) & Luftbilder des Landes NRW via OGC WMS (Vermessung & Kataster).</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3 bg-slate-50 border-t border-slate-200 text-xxs text-slate-500 flex justify-between items-center shrink-0">
+                <span>© Hochschule Bochum WebGIS</span>
+                <span>Modul Geoinformatik</span>
+            </div>
+        </aside>
+
+        <!-- Map Container Area -->
+        <main class="flex-1 relative h-full w-full">
+            <div id="map" class="w-full h-full z-10"></div>
+
+            <!-- Floating Top Search Bar (Mobile & Desktop Quick Access) -->
+            <div class="absolute top-3 left-14 sm:left-3 z-20 glass-panel p-2 rounded-xl shadow-lg border border-white/60 flex items-center space-x-2 max-w-xs sm:max-w-md">
+                <i class="fa-solid fa-compass text-hbo-blue text-lg ml-1"></i>
+                <span class="text-xs font-semibold text-slate-700 hidden sm:inline">Standort:</span>
+                <select id="quick-location-select" onchange="flyToCampus(this.value)" class="bg-white/80 text-xs font-medium border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-hbo-blue">
+                    <option value="bochum">Zentralcampus Bochum</option>
+                    <option value="gesundheit">Gesundheitscampus Bochum</option>
+                    <option value="velbert">Campus Velbert/Heiligenhaus</option>
+                </select>
+                <button onclick="locateUser()" title="Eigenen Standort orten" class="p-1.5 bg-white hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 transition">
+                    <i class="fa-solid fa-crosshairs text-hbo-blue"></i>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Documentation & Concept Modal -->
+    <div id="doc-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 bg-hbo-darkblue text-white flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-book-bookmark text-hbo-green"></i>
+                    <h3 class="font-bold text-base">WebGIS Projektdokumentation & Konzept</h3>
+                </div>
+                <button onclick="toggleDocModal()" class="text-slate-300 hover:text-white text-lg font-bold">&times;</button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto space-y-4 text-xs text-slate-700 leading-relaxed">
+                <div class="bg-blue-50 border-l-4 border-hbo-blue p-3 rounded-r-lg">
+                    <h4 class="font-bold text-hbo-darkblue text-sm">Projektziel & Zielgruppe</h4>
+                    <p class="mt-1">
+                        Diese Anwendung wurde im Rahmen des WebGIS-Moduls für den Fachbereich Geodäsie an der Hochschule Bochum konzipiert. 
+                        Sie richtet sich an Studieninteressierte (z.B. am Tag der offenen Tür), Studierende sowie Fachbesucher.
+                    </p>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="font-bold text-slate-800 text-sm">1. Mobile-First & Responsive Konzept</h4>
+                    <p>
+                        <strong>Primäre Zielgeräte:</strong> Dualer Ansatz. 
+                    </p>
+                    <ul class="list-disc pl-4 space-y-1">
+                        <li><strong>Smartphones (Mobile):</strong> Optimiert für die Orientierung direkt vor Ort am Tag der offenen Tür auf dem Campus. Touch-freundliche Sidebars, kompakte Floating-Steuerelemente und schnelle Standortbestimmung.</li>
+                        <li><strong>Desktop-Arbeitsplatz:</strong> Ausgelegt für detaillierte Geodaten-Analysen, Layer-Kontrollen und interaktive Abfragen bei der Studienberatung.</li>
+                    </ul>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="font-bold text-slate-800 text-sm">2. Modulare Code-Architektur</h4>
+                    <ul class="list-disc pl-4 space-y-1">
+                        <li><code>index.html</code>: Semantische UI-Struktur & Responsive Container.</li>
+                        <li><code>css/style.css</code>: Ausgelagerte Stylesheets, Leaflet-Overrides & Glassmorphism.</li>
+                        <li><code>js/data.js</code>: Geodaten-Modell (Campus-Koordinaten, GeoJSON-Polygone & Punkte).</li>
+                        <li><code>js/apis.js</code>: Externe Schnittstellen (OSM Overpass, Open-Meteo, GEOBASIS.NRW WMS, Nominatim).</li>
+                        <li><code>js/tools.js</code>: Clientseitige GIS-Analysen (Isochronen, Routing, Distanzmessung, Heatmap).</li>
+                        <li><code>js/app.js</code>: Karten-Initialisierung, Layer-Control, Filter & Event-Steuerung.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="p-3 bg-slate-100 border-t border-slate-200 flex justify-end">
+                <button onclick="toggleDocModal()" class="px-4 py-1.5 bg-hbo-blue text-white rounded-lg font-semibold hover:bg-hbo-darkblue transition">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modulare JavaScript-Einbindung in logischer Reihenfolge -->
+    <script src="js/data.js"></script>
+    <script src="js/apis.js"></script>
+    <script src="js/tools.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

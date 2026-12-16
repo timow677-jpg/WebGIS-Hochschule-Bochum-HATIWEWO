@@ -1,0 +1,62 @@
+/**
+ * Custom Stylesheet - WebGIS Hochschule Bochum
+ * Ergänzt Tailwind CSS um Leaflet-spezifische Anpassungen und Animationen.
+ */
+
+body {
+    font-family: 'Inter', sans-serif;
+}
+
+/* Custom Scrollbar für Sidebar & Modals */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Custom Leaflet Popup & Control Styling */
+.leaflet-popup-content-wrapper {
+    border-radius: 12px;
+    padding: 4px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+.leaflet-popup-content {
+    margin: 10px 14px;
+    font-family: 'Inter', sans-serif;
+}
+.leaflet-container {
+    font-family: 'Inter', sans-serif;
+    background-color: #e2e8f0;
+}
+.leaflet-control-layers {
+    border-radius: 10px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+    border: none !important;
+    padding: 8px 12px !important;
+}
+
+/* Glassmorphism Effekt für schwebende Karten-Overlays */
+.glass-panel {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+/* Pulsierende Animation für Geo-Sensoren */
+@keyframes pulse-ring {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.4); opacity: 0.2; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+}
+.sensor-pulse {
+    animation: pulse-ring 2s infinite ease-in-out;
+}
